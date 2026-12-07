@@ -42,16 +42,19 @@
       position: absolute;
       right: 16px;
       bottom: 16px;
+      z-index: 20;
       display: inline-block;
-      padding: 8px 14px;
+      padding: 10px 16px;
       background-color: #ffffff;
       color: #111111;
-      border: 1px solid #333333;
-      border-radius: 18px;
+      border: 2px solid #222222;
+      border-radius: 20px;
       font-family: sans-serif;
       font-size: 16px;
+      font-weight: bold;
       line-height: 1.2;
-      text-decoration: none;
+      cursor: pointer;
+      -webkit-appearance: none;
       -webkit-tap-highlight-color: transparent;
     }
     #empty {
@@ -71,7 +74,7 @@
       <div id="empty">相簿暂无可用照片，等待下次自动同步<br><small>最近同步：__UPDATED_AT__</small></div>
     </div>
   </div>
-  <a id="nextBtn" href="#next" class="next-btn">1 / 1 &rsaquo;</a>
+  <button type="button" id="nextBtn" class="next-btn">1 / 1 下一张 &rsaquo;</button>
   <script type="text/javascript">
     (function () {
       var photos = __PHOTOS_JSON__;
@@ -84,6 +87,13 @@
       var index = 0;
       var failCount = 0;
       var lastTapMs = 0;
+      var preloadStarted = false;
+
+      function setBtnText(text) {
+        if (nextBtnEl) {
+          nextBtnEl.innerHTML = text;
+        }
+      }
 
       if (!photos || !photos.length) {
         imgEl.style.display = "none";
@@ -95,19 +105,35 @@
             nextBtnEl.style.display = "none";
           } else {
             nextBtnEl.style.display = "inline-block";
-            nextBtnEl.innerHTML = (index + 1) + " / " + photos.length + " &rsaquo;";
+            setBtnText((index + 1) + " / " + photos.length + " 下一张 &rsaquo;");
           }
+        }
+
+        function preloadSequentially(pos) {
+          if (pos >= photos.length) {
+            return;
+          }
+          var loader = new Image();
+          loader.onload = function () {
+            preloadSequentially(pos + 1);
+          };
+          loader.onerror = function () {
+            preloadSequentially(pos + 1);
+          };
+          loader.src = photos[pos];
         }
 
         function showIndex(nextIdx) {
           index = nextIdx % photos.length;
-          if (imgEl.getAttribute("src") !== photos[index]) {
-            imgEl.src = photos[index];
-          }
-          updateCounter();
-          if (photos.length > 1) {
-            var preload = new Image();
-            preload.src = photos[(index + 1) % photos.length];
+          var targetSrc = photos[index];
+          if (imgEl.getAttribute("src") !== targetSrc) {
+            setBtnText("加载中 " + (index + 1) + "/" + photos.length + "...");
+            imgEl.src = targetSrc;
+            if (imgEl.complete) {
+              updateCounter();
+            }
+          } else {
+            updateCounter();
           }
         }
 
@@ -132,10 +158,16 @@
 
         imgEl.onload = function () {
           failCount = 0;
+          updateCounter();
+          if (!preloadStarted && photos.length > 1) {
+            preloadStarted = true;
+            preloadSequentially(1);
+          }
         };
 
         imgEl.onerror = function () {
           failCount += 1;
+          setBtnText("加载失败，切换中...");
           if (failCount < photos.length) {
             setTimeout(nextPhoto, 2000);
           }
@@ -145,6 +177,10 @@
         stageEl.onclick = handleTap;
 
         showIndex(0);
+        if (imgEl.complete && !preloadStarted && photos.length > 1) {
+          preloadStarted = true;
+          preloadSequentially(1);
+        }
         if (photos.length > 1 && slideIntervalMs > 0) {
           setInterval(nextPhoto, slideIntervalMs);
         }
