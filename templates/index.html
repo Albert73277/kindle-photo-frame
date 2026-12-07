@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Kindle Frame</title>
   <style type="text/css">
     html, body {
@@ -19,6 +22,8 @@
       width: 100%;
       height: 100%;
       table-layout: fixed;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
     .cell {
       display: table-cell;
@@ -26,6 +31,15 @@
       height: 100%;
       text-align: center;
       vertical-align: middle;
+    }
+    .photo-link {
+      display: inline-block;
+      max-width: 100%;
+      max-height: 100%;
+      text-decoration: none;
+      border: 0;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
     }
     #photo {
       max-width: 100%;
@@ -45,9 +59,9 @@
   </style>
 </head>
 <body>
-  <div class="stage" id="stage">
+  <div class="stage" id="stage" onclick="">
     <div class="cell">
-      <img id="photo" alt="" src="">
+      <a id="nextLink" href="#next" class="photo-link"><img id="photo" alt="" src=""></a>
       <div id="empty">相簿暂无可用照片，等待下次自动同步<br><small>最近同步：__UPDATED_AT__</small></div>
     </div>
   </div>
@@ -57,13 +71,15 @@
       var slideIntervalMs = __SLIDE_INTERVAL_MS__;
       var reloadIntervalMs = __RELOAD_INTERVAL_MS__;
       var imgEl = document.getElementById("photo");
+      var nextLinkEl = document.getElementById("nextLink");
       var emptyEl = document.getElementById("empty");
       var stageEl = document.getElementById("stage");
       var index = 0;
       var failCount = 0;
+      var lastTapMs = 0;
 
       if (!photos || !photos.length) {
-        imgEl.style.display = "none";
+        nextLinkEl.style.display = "none";
         emptyEl.style.display = "block";
       } else {
         function showIndex(nextIdx) {
@@ -81,6 +97,19 @@
           }
         }
 
+        function handleTap(evt) {
+          if (evt && evt.preventDefault) {
+            evt.preventDefault();
+          }
+          var now = new Date().getTime();
+          if (now - lastTapMs < 350) {
+            return false;
+          }
+          lastTapMs = now;
+          nextPhoto();
+          return false;
+        }
+
         imgEl.onload = function () {
           failCount = 0;
         };
@@ -92,9 +121,8 @@
           }
         };
 
-        stageEl.onclick = function () {
-          nextPhoto();
-        };
+        nextLinkEl.onclick = handleTap;
+        stageEl.onclick = handleTap;
 
         showIndex(0);
         if (photos.length > 1 && slideIntervalMs > 0) {
