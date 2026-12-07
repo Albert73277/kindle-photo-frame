@@ -199,7 +199,8 @@ class TestSyncAlbum(unittest.TestCase):
             self.assertTrue((secret_dir / "photos" / "001.png").exists())
             page_html = (secret_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn('["photos/001.png"]', page_html)
-            self.assertIn('id="nextLink"', page_html)
+            self.assertIn('src="photos/001.png"', page_html)
+            self.assertIn('id="nextBtn"', page_html)
             self.assertIn('no-cache, no-store, must-revalidate', page_html)
             # Ensure ES5 compatibility (no let/const/=>)
             script_part = page_html.split("<script", 1)[1]

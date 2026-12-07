@@ -56,7 +56,9 @@ def render_index_html(
 ) -> str:
     """Render the ES5-compatible Kindle slideshow HTML page."""
     photos_json = json.dumps(photo_rel_paths, ensure_ascii=True)
+    first_photo = html.escape(photo_rel_paths[0], quote=True) if photo_rel_paths else ""
     rendered = template_text.replace("__PHOTOS_JSON__", photos_json)
+    rendered = rendered.replace("__FIRST_PHOTO__", first_photo)
     rendered = rendered.replace("__SLIDE_INTERVAL_MS__", str(max(0, int(slide_interval_sec)) * 1000))
     rendered = rendered.replace("__RELOAD_INTERVAL_MS__", str(max(0, int(reload_interval_sec)) * 1000))
     rendered = rendered.replace("__UPDATED_AT__", html.escape(updated_at))
