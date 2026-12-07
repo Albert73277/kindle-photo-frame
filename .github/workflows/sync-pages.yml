@@ -36,7 +36,7 @@ jobs:
       - name: Sync photos and generate static pages
         env:
           ICLOUD_ALBUM_URL: ${{ secrets.ICLOUD_ALBUM_URL }}
-          SITE_PATH_SECRET: ${{ secrets.SITE_PATH_SECRET }}
+          SITE_PATH_SECRET: ${{ vars.SITE_PATH || '' }}
           SOURCE_PHOTOS_DIR: source_photos
           ORIENTATION: ${{ vars.ORIENTATION || 'portrait' }}
           FIT_MODE: ${{ vars.FIT_MODE || 'cover' }}

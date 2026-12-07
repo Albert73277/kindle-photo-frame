@@ -28,10 +28,10 @@ python sync_album.py --secret-path "my-frame-2026"
 1. 在 GitHub 创建一个新仓库，将本目录代码推送到 `main` 分支（注意：**不要**把包含私人照片的 `dist/` 推上去，`.gitignore` 已自动忽略 `dist/`）。
 2. 打开仓库 **Settings -> Pages**，将 **Source** 改为 **GitHub Actions**。
 3. 打开仓库 **Settings -> Secrets and variables -> Actions**：
-   - 在 **Secrets** 中添加：
-     - `SITE_PATH_SECRET`（强烈建议设置）：填入一串随机字符（例如 `k9x7m2p4q8w1`，4~128 位字母/数字/`-`/`_`）。设置后，实际相框网址为 `https://<你的用户名>.github.io/<仓库名>/<SITE_PATH_SECRET>/`，根目录只显示空白页。
+   - 在 **Secrets** 中添加（均可选）：
      - `ICLOUD_ALBUM_URL`（可选）：如果你有可用的外区 iCloud 共享相簿公开链接也可以填入，支持与 `source_photos/` 混合使用；纯用手机快捷指令上传时留空即可。
-   - 如需调整版式，可在 **Variables** 中可选添加：
+   - 如需调整路径或版式，可在 **Variables** 中可选添加：
+     - `SITE_PATH`：留空则直接发布在根路径 `https://<你的用户名>.github.io/<仓库名>/`；如需隐藏入口，可填随机字符（例如 `k9x7m2p4q8w1`，4~128 位字母/数字/`-`/`_`），变量值可在网页后台直接查看核对。
      - `ORIENTATION`：`portrait`（默认竖屏 `1072×1448`）或 `landscape`（横屏 `1448×1072`）
      - `FIT_MODE`：`cover`（默认铺满居中裁切）或 `contain`（完整显示、两侧留白）
      - `MAX_PHOTOS`：最多保留展示多少张照片（默认 `30`，按文件名倒序取最新照片）
@@ -81,6 +81,6 @@ python sync_album.py --secret-path "my-frame-2026"
 
 1. 确保 Kindle 连上 **2.4GHz Wi-Fi**，并已关闭自动休眠（当前设备根目录已存在 `TESTD_PREVENT_SCREENSAVER`；若重启后恢复休眠，可在 Kindle 首页搜索框输入 `~ds` 回车再次禁用屏保）。
 2. 打开「体验版浏览器」，输入你的相框地址：
-   - 若设置了 `SITE_PATH_SECRET`：`https://<你的用户名>.github.io/<仓库名>/<SITE_PATH_SECRET>/`
-   - 若未设置：`https://<你的用户名>.github.io/<仓库名>/`
+   - 若未设置 `SITE_PATH`（默认）：`https://<你的用户名>.github.io/<仓库名>/`
+   - 若设置了 `SITE_PATH`：`https://<你的用户名>.github.io/<仓库名>/<SITE_PATH>/`
 3. 将该网址添加到浏览器**书签**，插上电源线即可长期当作桌面相框使用；轻触画面可手动切换到下一张。
