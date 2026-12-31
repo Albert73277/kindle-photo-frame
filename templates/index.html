@@ -87,7 +87,6 @@
       var index = 0;
       var failCount = 0;
       var lastTapMs = 0;
-      var preloadStarted = false;
 
       function setBtnText(text) {
         if (nextBtnEl) {
@@ -109,18 +108,10 @@
           }
         }
 
-        function preloadSequentially(pos) {
-          if (pos >= photos.length) {
-            return;
-          }
+        function preloadNext() {
+          var nextPos = (index + 1) % photos.length;
           var loader = new Image();
-          loader.onload = function () {
-            preloadSequentially(pos + 1);
-          };
-          loader.onerror = function () {
-            preloadSequentially(pos + 1);
-          };
-          loader.src = photos[pos];
+          loader.src = photos[nextPos];
         }
 
         function showIndex(nextIdx) {
@@ -159,9 +150,8 @@
         imgEl.onload = function () {
           failCount = 0;
           updateCounter();
-          if (!preloadStarted && photos.length > 1) {
-            preloadStarted = true;
-            preloadSequentially(1);
+          if (photos.length > 1) {
+            preloadNext();
           }
         };
 
@@ -177,9 +167,8 @@
         stageEl.onclick = handleTap;
 
         showIndex(0);
-        if (imgEl.complete && !preloadStarted && photos.length > 1) {
-          preloadStarted = true;
-          preloadSequentially(1);
+        if (imgEl.complete && photos.length > 1) {
+          preloadNext();
         }
         if (photos.length > 1 && slideIntervalMs > 0) {
           setInterval(nextPhoto, slideIntervalMs);

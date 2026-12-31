@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -19,6 +20,7 @@ from image_processor import process_photo_bytes
 DEFAULT_TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
 DEFAULT_SOURCE_DIR = Path("source_photos")
 _SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-]{4,128}$")
+_PHOTO_NAME_SORT_RE = re.compile(r"^(\d{8}_\d{6})(?:_(\d+))?(?=\.|$)")
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif"}
 
 _DECOY_INDEX_HTML = """<!DOCTYPE html>
@@ -76,8 +78,15 @@ def load_local_photos(source_dir: Path, limit: int = 30) -> list[Path]:
         and not p.name.startswith(".")
         and p.suffix.lower() in _IMAGE_EXTENSIONS
     ]
-    # Sort descending by filename so YYYYMMDD_HHMMSS uploads remain newest-first in CI checkouts.
-    files.sort(key=lambda p: p.name.lower(), reverse=True)
+    # Sort newest-first by the YYYYMMDD_HHMMSS[_N] upload stem so same-second
+    # burst uploads keep numeric order in CI checkouts (mtime is unreliable there).
+    def sort_key(name: str) -> tuple[Any, int]:
+        match = _PHOTO_NAME_SORT_RE.match(name.lower())
+        if match:
+            return (match.group(1), int(match.group(2) or 0))
+        return (name, -1)
+
+    files.sort(key=lambda p: sort_key(p.name), reverse=True)
     return files[:limit] if limit > 0 else files
 
 
@@ -91,6 +100,8 @@ def build_static_site(
     max_photos: int = 30,
     slide_interval_sec: int = 300,
     reload_interval_sec: int = 3600,
+    image_format: str = "jpeg",
+    jpeg_quality: int = 85,
     template_path: Path = DEFAULT_TEMPLATE_PATH,
     fetcher: Any = fetch_album_photos,
     downloader: Any = download_bytes,
@@ -128,20 +139,38 @@ def build_static_site(
 
     photo_rel_paths: list[str] = []
     skipped = 0
+    deduped = 0
+    seen_hashes: set[str] = set()
+    output_ext = "png" if (image_format or "jpeg").strip().lower() == "png" else "jpg"
     for photo_id, load_bytes in photo_sources:
         try:
             raw_bytes = load_bytes()
+        except Exception as exc:  # noqa: BLE001 - skip individual download failures
+            skipped += 1
+            print(f"[WARN] 跳过照片 {photo_id}（下载失败）: {exc}", file=sys.stderr)
+            continue
+
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+        if digest in seen_hashes:
+            deduped += 1
+            print(f"[INFO] 跳过重复照片 {photo_id}", file=sys.stderr)
+            continue
+        seen_hashes.add(digest)
+
+        try:
             processed_png = process_photo_bytes(
                 raw_bytes,
                 orientation=orientation,
                 fit_mode=fit_mode,
+                image_format=image_format,
+                jpeg_quality=jpeg_quality,
             )
         except Exception as exc:  # noqa: BLE001 - skip individual corrupt/failed photos
             skipped += 1
             print(f"[WARN] 跳过照片 {photo_id}: {exc}", file=sys.stderr)
             continue
 
-        filename = f"{len(photo_rel_paths) + 1:03d}.png"
+        filename = f"{len(photo_rel_paths) + 1:03d}.{output_ext}"
         (photos_dir / filename).write_bytes(processed_png)
         photo_rel_paths.append(f"photos/{filename}")
 
@@ -159,6 +188,7 @@ def build_static_site(
         "site_dir": site_dir,
         "photo_count": len(photo_rel_paths),
         "skipped_count": skipped,
+        "dedup_count": deduped,
         "subpath": secret_subpath,
     }
 
@@ -222,6 +252,18 @@ def main(argv: list[str] | None = None) -> int:
         default=_env_int("RELOAD_INTERVAL_SEC", 3600),
         help="整页刷新检查新照片间隔秒数（默认: 3600 秒）",
     )
+    parser.add_argument(
+        "--image-format",
+        choices=("jpeg", "png"),
+        default=(os.environ.get("IMAGE_FORMAT") or "jpeg").strip().lower(),
+        help="输出图片格式：jpeg（默认，体积小）或 png（原无损方案，可退回）",
+    )
+    parser.add_argument(
+        "--jpeg-quality",
+        type=int,
+        default=_env_int("JPEG_QUALITY", 85),
+        help="JPEG 质量 1-100（默认: 85，仅 image-format=jpeg 时生效）",
+    )
 
     args = parser.parse_args(argv)
     source_path = Path(args.source_dir) if args.source_dir.strip() else None
@@ -242,9 +284,12 @@ def main(argv: list[str] | None = None) -> int:
         max_photos=args.max_photos,
         slide_interval_sec=args.slide_interval,
         reload_interval_sec=args.reload_interval,
+        image_format=args.image_format,
+        jpeg_quality=args.jpeg_quality,
     )
     print(
-        f"构建完成: 输出目录={result['site_dir']}, 成功图片={result['photo_count']}, 跳过={result['skipped_count']}"
+        f"构建完成: 输出目录={result['site_dir']}, 成功图片={result['photo_count']}, "
+        f"重复跳过={result['dedup_count']}, 失败跳过={result['skipped_count']}"
     )
     return 0
 

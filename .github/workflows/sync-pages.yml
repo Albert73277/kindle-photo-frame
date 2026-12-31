@@ -24,16 +24,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Restore cached site
+        id: cache-dist
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: photos-${{ hashFiles('source_photos/**', 'templates/index.html', 'image_processor.py', 'sync_album.py', 'icloud_client.py', 'requirements.txt') }}-${{ toJson(vars) }}
+
       - name: Set up Python
+        if: steps.cache-dist.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
+        if: steps.cache-dist.outputs.cache-hit != 'true'
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
 
       - name: Sync photos and generate static pages
+        if: steps.cache-dist.outputs.cache-hit != 'true'
         env:
           ICLOUD_ALBUM_URL: ${{ secrets.ICLOUD_ALBUM_URL }}
           SITE_PATH_SECRET: ${{ vars.SITE_PATH || '' }}
@@ -43,6 +53,8 @@ jobs:
           MAX_PHOTOS: ${{ vars.MAX_PHOTOS || '30' }}
           SLIDE_INTERVAL_SEC: ${{ vars.SLIDE_INTERVAL_SEC || '300' }}
           RELOAD_INTERVAL_SEC: ${{ vars.RELOAD_INTERVAL_SEC || '3600' }}
+          IMAGE_FORMAT: ${{ vars.IMAGE_FORMAT || 'jpeg' }}
+          JPEG_QUALITY: ${{ vars.JPEG_QUALITY || '85' }}
         run: python sync_album.py
 
       - name: Upload Pages artifact

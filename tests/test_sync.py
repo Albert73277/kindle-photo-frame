@@ -136,13 +136,19 @@ class TestICloudClient(unittest.TestCase):
 class TestImageProcessor(unittest.TestCase):
     def test_portrait_cover_and_16_gray_palette(self) -> None:
         raw = _make_test_jpeg(2400, 1600, color=(120, 180, 90))
-        out_bytes = process_photo_bytes(raw, orientation="portrait", fit_mode="cover")
-        with Image.open(BytesIO(out_bytes)) as out_img:
+        png_bytes = process_photo_bytes(raw, orientation="portrait", fit_mode="cover", image_format="png")
+        with Image.open(BytesIO(png_bytes)) as out_img:
             self.assertEqual(out_img.size, KINDLE_PW3_PORTRAIT)
             self.assertEqual(out_img.mode, "L")
             pixels = out_img.get_flattened_data() if hasattr(out_img, "get_flattened_data") else out_img.getdata()
             unique_values = set(pixels)
             self.assertTrue(all(v % 17 == 0 for v in unique_values))
+
+        jpeg_bytes = process_photo_bytes(raw, orientation="portrait", fit_mode="cover")
+        with Image.open(BytesIO(jpeg_bytes)) as out_img:
+            self.assertEqual(out_img.format, "JPEG")
+            self.assertEqual(out_img.size, KINDLE_PW3_PORTRAIT)
+            self.assertEqual(out_img.mode, "L")
 
     def test_landscape_contain_and_exif_transpose(self) -> None:
         # 1000x2000 image with EXIF Orientation=6 (90 deg CW -> becomes 2000x1000)
@@ -193,15 +199,15 @@ class TestSyncAlbum(unittest.TestCase):
             self.assertEqual(result["skipped_count"], 1)
             self.assertTrue((out_dir / "robots.txt").exists())
             self.assertTrue((out_dir / "index.html").exists())
-            self.assertNotIn("001.png", (out_dir / "index.html").read_text(encoding="utf-8"))
+            self.assertNotIn("001.jpg", (out_dir / "index.html").read_text(encoding="utf-8"))
 
             secret_dir = out_dir / "secret-album-99"
-            self.assertTrue((secret_dir / "photos" / "001.png").exists())
+            self.assertTrue((secret_dir / "photos" / "001.jpg").exists())
             page_html = (secret_dir / "index.html").read_text(encoding="utf-8")
-            self.assertIn('["photos/001.png"]', page_html)
-            self.assertIn('src="photos/001.png"', page_html)
+            self.assertIn('["photos/001.jpg"]', page_html)
+            self.assertIn('src="photos/001.jpg"', page_html)
             self.assertIn('id="nextBtn"', page_html)
-            self.assertIn('preloadSequentially', page_html)
+            self.assertIn('preloadNext', page_html)
             self.assertIn('no-cache, no-store, must-revalidate', page_html)
             # Ensure ES5 compatibility (no let/const/=>)
             script_part = page_html.split("<script", 1)[1]
@@ -233,7 +239,7 @@ class TestSyncAlbum(unittest.TestCase):
                 max_photos=1,
             )
             self.assertEqual(result["photo_count"], 1)
-            out_photo = out_dir / "frame01" / "photos" / "001.png"
+            out_photo = out_dir / "frame01" / "photos" / "001.jpg"
             self.assertTrue(out_photo.exists())
             with Image.open(out_photo) as img:
                 pixels = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())

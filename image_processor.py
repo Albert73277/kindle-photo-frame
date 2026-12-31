@@ -52,12 +52,17 @@ def process_photo_bytes(
     orientation: str = "portrait",
     fit_mode: str = "cover",
     contrast: float = 1.08,
+    image_format: str = "jpeg",
+    jpeg_quality: int = 85,
 ) -> bytes:
-    """Convert raw photo bytes into a 16-level Floyd-Steinberg dithered PNG for Kindle PW3."""
+    """Convert raw photo bytes into a 16-level Floyd-Steinberg dithered JPEG/PNG for Kindle PW3."""
     target_size = resolve_target_size(orientation)
     mode = (fit_mode or "cover").strip().lower()
     if mode not in ("cover", "contain"):
         raise ValueError(f"不支持的裁切模式: {fit_mode!r}，仅支持 cover 或 contain")
+    fmt = (image_format or "jpeg").strip().lower()
+    if fmt not in ("jpeg", "png"):
+        raise ValueError(f"不支持的输出格式: {image_format!r}，仅支持 jpeg 或 png")
 
     with Image.open(BytesIO(raw_bytes)) as src:
         img = ImageOps.exif_transpose(src)
@@ -89,5 +94,13 @@ def process_photo_bytes(
         final_img = dithered.convert("L")
 
         out = BytesIO()
-        final_img.save(out, format="PNG", optimize=True)
+        if fmt == "png":
+            final_img.save(out, format="PNG", optimize=True)
+        else:
+            final_img.save(
+                out,
+                format="JPEG",
+                quality=max(1, min(100, int(jpeg_quality))),
+                optimize=True,
+            )
         return out.getvalue()

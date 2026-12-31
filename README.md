@@ -37,6 +37,8 @@ python sync_album.py --secret-path "my-frame-2026"
      - `MAX_PHOTOS`：最多保留展示多少张照片（默认 `30`，按文件名倒序取最新照片）
      - `SLIDE_INTERVAL_SEC`：Kindle 端每张切换间隔秒数（默认 `300`，即 5 分钟）
      - `RELOAD_INTERVAL_SEC`：整页刷新拉取新构建的间隔秒数（默认 `3600`，即 1 小时）
+     - `IMAGE_FORMAT`：输出图片格式，`jpeg`（默认，体积更小）或 `png`（原无损方案，观感不满意时可切回）
+     - `JPEG_QUALITY`：JPEG 质量（默认 `85`，仅 `IMAGE_FORMAT=jpeg` 时生效）
 
 ---
 
